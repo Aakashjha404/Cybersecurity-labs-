@@ -1,0 +1,130 @@
+# PCAP Analysis with Suricata
+
+This lab demonstrates how to perform offline PCAP analysis using **Suricata IDS**, inspect alerts, and create custom detection rules.
+
+---
+
+## Prerequisites
+
+Install the required packages:
+
+sudo apt update
+sudo apt install -y jq wireshark
+
+
+---
+
+## Download the Sample PCAP
+
+wget https://www.malware-traffic-analysis.net/2026/01/10/2026-01-10-ten-days-of-scans-and-probes-and-web-traffic-hitting-my-web-server.pcap.zip
+
+
+**ZIP Password**
+infected_20260110
+
+Extract the archive.
+
+## Create an Output Directory
+mkdir Suricata_Network
+
+## Perform Offline PCAP Analysis
+suricata -r 2026-01-10-ten-days-of-scans-and-probes-and-web-traffic-hitting-my-web-server.pcap -l Suricata_Network
+
+## Output Files
+
+After the analysis completes, navigate to the output directory.
+cd Suricata_Network
+
+You should see the following files:
+eve.json
+fast.log
+stats.log
+suricata.log
+
+
+### File Description
+
+| File       | Description |
+|------      |-------------|
+| eve.json   | JSON-formatted event logs |
+| fast.log   | Human-readable alert log |
+|stats.log   | Suricata performance statistics |
+|suricata.log| Suricata runtime log |
+
+# Working with eve.json
+
+### Count Alerts by Severity
+
+
+jq -r 'select(.event_type=="alert") | .alert.severity' eve.json | sort | uniq -c
+
+Example Output
+
+```
+15 1
+42 2
+108 3
+```
+
+---
+
+### Display Only Severity 1 Alerts
+
+jq 'select(.event_type=="alert" and .alert.severity==1)' eve.json
+```
+
+---
+
+# Creating a Custom Suricata Rule
+
+Create a rule file.
+
+sudo nano cve-2025.rules
+
+
+Paste the following rule:
+alert http any any -> any any (
+    msg:"CVE-2025-55182 React2Shell Zoh-li";
+    flow:established,to_server;
+    http.method;
+    content:"POST";
+    http.header;
+    content:"Next-Action";
+    nocase;
+    http.request_body;
+    content:"$@0";
+    sid:1000001;
+    rev:1;
+)
+```
+
+Save and exit.
+
+---
+
+# Test the Custom Rule
+
+suricata -r 2026-01-10-ten-days-of-scans-and-probes-and-web-traffic-hitting-my-web-server.pcap -S cve-2025.rules
+```
+
+If the PCAP contains matching traffic, Suricata will generate alerts based on the custom rule.
+
+---
+
+# Tools Used
+
+- Suricata IDS
+- Wireshark
+- jq
+- Linux (Ubuntu)
+
+---
+
+# Learning Objectives
+
+- Perform offline PCAP analysis
+- Understand Suricata output files
+- Analyze alerts using `fast.log`
+- Parse JSON events with `jq`
+- Write and test custom Suricata rules
+- Detect web-based attacks using custom signatures
